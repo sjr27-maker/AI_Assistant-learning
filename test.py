@@ -1,5 +1,18 @@
-from app.memory.vector_store import VectorStore
-vs = VectorStore()
-vs.add([0.1]*384, {"content": "Test memory", "user_id": "u1"})
-print(vs.search([0.1]*384))
-print(vs.get_all("u1"))
+from app.api.query_api import ask_question
+from app.api.memory_api import list_all_memories, memory_stats
+
+payload = {
+    "query": "Explain Ohm's law simply",
+    "user_id": "test_user"
+}
+
+response = ask_question(payload)
+
+print("\nRESPONSE:")
+print(response)
+
+print("\nMEMORIES:")
+print(list_all_memories())
+
+print("\nSTATS:")
+print(memory_stats())
