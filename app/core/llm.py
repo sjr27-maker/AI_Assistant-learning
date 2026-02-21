@@ -1,18 +1,30 @@
-import os
+from app.schemas.answer_schema import (
+    AnswerResponse,
+    AnswerMetadata,
+    RetrievedChunk
+)
+import time
 
-MOCK_LLM = os.getenv("MOCK_LLM", "true") == "true"
 
-class LLMEngine:
-    def __init__(self):
-        pass
+def mock_generate_answer(query: str, retrieved_chunks: list):
+    start = time.time()
 
-    def generate(self, prompt: str, max_tokens: int = 256) -> str:
-        if MOCK_LLM:
-            return (
-                "[MOCK LLM RESPONSE]\n\n"
-                "This is what the LLM would see as context:\n\n"
-                f"{prompt[:800]}"
-            )
+    answer = f"[MOCK ANSWER] This is a placeholder response for: {query}"
 
-        # Real LLM will be plugged here later
-        raise RuntimeError("Real LLM not enabled")
+    metadata = AnswerMetadata(
+        memory_used=len(retrieved_chunks) > 0,
+        num_chunks=len(retrieved_chunks),
+        latency_ms=int((time.time() - start) * 1000),
+        model_used="mock-llm",
+        timestamp=str(time.time())
+    )
+
+    response = AnswerResponse(
+        query=query,
+        retrieved_context=retrieved_chunks,
+        answer=answer,
+        confidence=0.0,
+        metadata=metadata
+    )
+
+    return response

@@ -1,53 +1,64 @@
 import faiss
+import pickle
+import os
 import numpy as np
 
 
 class VectorStore:
-    def __init__(self, dim: int = 384):
-        """
-        dim = embedding dimension
-        384 is correct for sentence-transformers/all-MiniLM-L6-v2
-        """
+    def __init__(self, dim=384, path="app/storage/faiss_index"):
         self.dim = dim
+        self.path = path
+        self.index_file = os.path.join(path, "index.faiss")
+        self.meta_file = os.path.join(path, "meta.pkl")
+
+        os.makedirs(path, exist_ok=True)
+
         self.index = faiss.IndexFlatL2(dim)
-        self.metadata = []  # stores dicts like {content, user_id}
+        self.metadata_store = []
 
-    def add(self, embedding: list, metadata: dict):
-        """
-        Add a vector + metadata
-        """
-        vector = np.array([embedding]).astype("float32")
-        self.index.add(vector)
-        self.metadata.append(metadata)
+        if os.path.exists(self.index_file):
+            self.index = faiss.read_index(self.index_file)
 
-    def search(self, embedding: list, k: int = 5):
-        """
-        Search for top-k similar vectors
-        """
-        if self.index.ntotal == 0:
-            return []
+        if os.path.exists(self.meta_file):
+            with open(self.meta_file, "rb") as f:
+                self.metadata_store = pickle.load(f)
 
-        vector = np.array([embedding]).astype("float32")
-        distances, indices = self.index.search(vector, k)
+    def add(self, embedding, metadata: dict):
+        vec = np.array([embedding]).astype("float32")
+        self.index.add(vec)
+        self.metadata_store.append(metadata)
+        self._persist()
+
+    def search(self, embedding, k=5):
+        vec = np.array([embedding]).astype("float32")
+        distances, indices = self.index.search(vec, k)
 
         results = []
-        for idx in indices[0]:
-            if idx < len(self.metadata):
-                results.append(self.metadata[idx])
-
+        for i, idx in enumerate(indices[0]):
+            if idx == -1:
+                continue
+            results.append({
+                "similarity": float(distances[0][i]),
+                **self.metadata_store[idx]
+            })
         return results
 
-    def get_all(self, user_id: str):
-        """
-        Get all memories for a user
-        """
-        return [
-            m for m in self.metadata
-            if m.get("user_id") == user_id
-        ]
+    def _persist(self):
+        faiss.write_index(self.index, self.index_file)
+        with open(self.meta_file, "wb") as f:
+            pickle.dump(self.metadata_store, f)
 
-    def count(self):
-        """
-        Total stored memories
-        """
-        return self.index.ntotal
+    # -------- INSPECTION METHODS --------
+
+    def get_all_memories(self):
+        return self.metadata_store
+
+    def get_memories_by_user(self, user_id):
+        return [m for m in self.metadata_store if m.get("user_id") == user_id]
+
+    def stats(self):
+        return {
+            "total_vectors": len(self.metadata_store),
+            "dimension": self.dim,
+            "sources": list(set(m.get("source") for m in self.metadata_store))
+        }
