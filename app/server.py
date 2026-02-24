@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-
+from app.analytics.pattern_engine import analyze_patterns
 from app.api.memory_api import (
     list_all_memories,
     memories_by_user,
@@ -36,6 +36,10 @@ def get_memories_for_user(user_id: str):
 @app.get("/stats")
 def get_stats():
     return memory_stats()
+
+@app.get("/analytics")
+def analytics():
+    return analyze_patterns()
 
 # -------- QUESTION ENDPOINT --------
 
